@@ -1099,7 +1099,7 @@ void launch_fattn(
     const ggml_tensor * mask  = dst->src[3];
     const ggml_tensor * sinks = dst->src[4];
 
-    const bool has_bias = ggml_flash_attn_ext_has_indexed_bias(dst);
+    const bool has_bias = ggml_flash_attn_ext_bias_is_indexed(dst);
     const ggml_tensor * bias_table   = has_bias ? dst->src[6] : nullptr;
     const ggml_tensor * bias_indices = has_bias ? dst->src[7] : nullptr;
     GGML_ASSERT(!has_bias || !use_sparse);

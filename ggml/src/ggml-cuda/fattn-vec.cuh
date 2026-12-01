@@ -549,7 +549,7 @@ void ggml_cuda_flash_attn_ext_vec_case_impl(ggml_backend_cuda_context & ctx, ggm
     const int nwarps   = nthreads / WARP_SIZE;
     fattn_kernel_t fattn_kernel = flash_attn_ext_vec<D, cols_per_block, type_K, type_V, use_logit_softcap, false>;
     if constexpr (cols_per_block == 1 && (D == 64 || D == 128) && !use_logit_softcap) {
-        if (ggml_flash_attn_ext_has_indexed_bias(dst)) {
+        if (ggml_flash_attn_ext_bias_is_indexed(dst)) {
             fattn_kernel = flash_attn_ext_vec<D, cols_per_block, type_K, type_V, use_logit_softcap, true>;
         }
     }

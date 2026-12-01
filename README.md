@@ -2,6 +2,14 @@
 
 # Avalon
 
+> **Upstream pin:** the Inkling 2 flash-attention port on this branch is current with
+> [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) master as of
+> [`94be107ac`](https://github.com/ggml-org/llama.cpp/commit/94be107ac) (2026-12-02); the rest of the tree is not a full
+> upstream sync. The port follows merged upstream PRs [#33063](https://github.com/ggml-org/llama.cpp/pull/33063),
+> [#33045](https://github.com/ggml-org/llama.cpp/pull/33045) and [#33178](https://github.com/ggml-org/llama.cpp/pull/33178).
+> Avalon-side CUDA changes are compile-checked only (no CUDA toolchain in CI); they are untested on hardware until
+> run on a real GPU.
+
 **98 tokens/s on an AMD RX 7900 XT (PCIe 3.0, Ryzen 7 3800XT, 64 GB DDR4) for Qwen3.8-Flash-Next (125B MoE).**
 
 **16 GB of RAM is enough:** the 89 GiB model runs at ~49 tokens/s with 16 GB and ~88 with 32 GB, thanks to Avalon's own

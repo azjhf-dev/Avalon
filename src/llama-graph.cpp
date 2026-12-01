@@ -3132,7 +3132,7 @@ ggml_tensor * llm_graph_context::build_attn_mha(
                                   hparams.attn_soft_cap ? hparams.f_attn_logit_softcapping : 0.0f);
         res->add_fused_node({LLM_FUSED_OP_FLASH_ATTN, cur, il});
 
-        ggml_flash_attn_ext_add_sinks(cur, sinks);
+        ggml_flash_attn_ext_set_sinks(cur, sinks);
         GGML_ASSERT(n_kv_max >= 0 && n_kv_max <= INT32_MAX);
         ggml_flash_attn_ext_set_n_kv_max(cur, static_cast<int32_t>(n_kv_max));
         ggml_prec_set_acc(cur, GGML_PREC_F32);
@@ -3140,7 +3140,7 @@ ggml_tensor * llm_graph_context::build_attn_mha(
         if (bias_table) {
             // indexed bias: CUDA tile/vec kernels (head sizes 128, and 64 without softcap) and the
             // CPU backend implement it; anything else falls back per the scheduler's supports_op
-            ggml_flash_attn_ext_add_indexed_bias(cur, bias_table, bias_indices);
+            ggml_flash_attn_ext_set_bias(cur, bias_table, bias_indices);
         }
 
         if (v_mla) {
