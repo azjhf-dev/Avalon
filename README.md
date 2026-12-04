@@ -10,7 +10,10 @@
 > (2) nvfp4 pass-through [#33062](https://github.com/ggml-org/llama.cpp/pull/33062) - DONE (conversion/inkling2.py only;
 > upstream's fp8 conversion test file does not exist in the fork, test addition deferred);
 > (3) fused Inkling 2 CUDA chains [#33060](https://github.com/ggml-org/llama.cpp/pull/33060) + depth_mix float4
-> [#33507](https://github.com/ggml-org/llama.cpp/pull/33507) - pending (fusion framework + inkling2.cu, CUDA-only);
+> [#33507](https://github.com/ggml-org/llama.cpp/pull/33507) - DONE (inkling2.cu/.cuh ported verbatim; the five fusion
+> passes - short_conv, loop_ctrl, depth_mix, l2_clip, situ - plus the l2_clip kernel live in ggml-cuda.cu / norm.cu,
+> wired into Avalon's own try_fuse; host-side API check against the fork's headers passes, CUDA kernels compile-tested
+> upstream only, not run on hardware here);
 > (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - pending.
 > Already current: indexed-bias flash attention ([#33063](https://github.com/ggml-org/llama.cpp/pull/33063),
 > [#33045](https://github.com/ggml-org/llama.cpp/pull/33045), [#33178](https://github.com/ggml-org/llama.cpp/pull/33178))
