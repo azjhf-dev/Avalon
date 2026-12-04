@@ -7,7 +7,8 @@
 > [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-04). The fork's history is
 > self-contained (no shared ancestry with upstream), so the re-sync is a series of staged ports, not a git merge.
 > Stages: (1) tau expansion after embeddings [#33186](https://github.com/ggml-org/llama.cpp/pull/33186) - DONE;
-> (2) nvfp4 pass-through [#33062](https://github.com/ggml-org/llama.cpp/pull/33062) - pending;
+> (2) nvfp4 pass-through [#33062](https://github.com/ggml-org/llama.cpp/pull/33062) - DONE (conversion/inkling2.py only;
+> upstream's fp8 conversion test file does not exist in the fork, test addition deferred);
 > (3) fused Inkling 2 CUDA chains [#33060](https://github.com/ggml-org/llama.cpp/pull/33060) + depth_mix float4
 > [#33507](https://github.com/ggml-org/llama.cpp/pull/33507) - pending (fusion framework + inkling2.cu, CUDA-only);
 > (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - pending.
