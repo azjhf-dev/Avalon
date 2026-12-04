@@ -2,13 +2,19 @@
 
 # Avalon
 
-> **Upstream pin:** the Inkling 2 flash-attention port on this branch is current with
-> [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) master as of
-> [`94be107ac`](https://github.com/ggml-org/llama.cpp/commit/94be107ac) (2026-12-02); the rest of the tree is not a full
-> upstream sync. The port follows merged upstream PRs [#33063](https://github.com/ggml-org/llama.cpp/pull/33063),
-> [#33045](https://github.com/ggml-org/llama.cpp/pull/33045) and [#33178](https://github.com/ggml-org/llama.cpp/pull/33178).
-> Avalon-side CUDA changes are compile-checked only (no CUDA toolchain in CI); they are untested on hardware until
-> run on a real GPU.
+> **Upstream re-sync (in progress):** the Inkling 2 work on this branch is being brought current with
+> [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) master, target pin
+> [`59b716523`](https://github.com/ggml-org/llama.cpp/commit/59b716523) (2026-12-04). The fork's history is
+> self-contained (no shared ancestry with upstream), so the re-sync is a series of staged ports, not a git merge.
+> Stages: (1) tau expansion after embeddings [#33186](https://github.com/ggml-org/llama.cpp/pull/33186) - DONE;
+> (2) nvfp4 pass-through [#33062](https://github.com/ggml-org/llama.cpp/pull/33062) - pending;
+> (3) fused Inkling 2 CUDA chains [#33060](https://github.com/ggml-org/llama.cpp/pull/33060) + depth_mix float4
+> [#33507](https://github.com/ggml-org/llama.cpp/pull/33507) - pending (fusion framework + inkling2.cu, CUDA-only);
+> (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - pending.
+> Already current: indexed-bias flash attention ([#33063](https://github.com/ggml-org/llama.cpp/pull/33063),
+> [#33045](https://github.com/ggml-org/llama.cpp/pull/33045), [#33178](https://github.com/ggml-org/llama.cpp/pull/33178))
+> and the DSpark port. Avalon-side CUDA changes are compile-checked only (no CUDA toolchain in CI); they are untested
+> on hardware until run on a real GPU.
 
 **98 tokens/s on an AMD RX 7900 XT (PCIe 3.0, Ryzen 7 3800XT, 64 GB DDR4) for Qwen3.8-Flash-Next (125B MoE).**
 
