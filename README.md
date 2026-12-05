@@ -14,7 +14,11 @@
 > passes - short_conv, loop_ctrl, depth_mix, l2_clip, situ - plus the l2_clip kernel live in ggml-cuda.cu / norm.cu,
 > wired into Avalon's own try_fuse; host-side API check against the fork's headers passes, CUDA kernels compile-tested
 > upstream only, not run on hardware here);
-> (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - pending.
+> (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - DONE (Inkling-2-Mini DFlash2 draft support:
+> conversion qwen.py target-aware init + softcap mode + loop-visit layer ids + embed_norm borrow; new
+> selector_softcap_after_correction key end to end (gguf-py, llama-arch, hparams); dflash tok_norm on the non-DSpark
+> path and post-correction selector softcap. llama-cli builds green; conversion py_compile only, real run needs the
+> Inkling-2-Mini-DFlash2 checkpoint).
 > Already current: indexed-bias flash attention ([#33063](https://github.com/ggml-org/llama.cpp/pull/33063),
 > [#33045](https://github.com/ggml-org/llama.cpp/pull/33045), [#33178](https://github.com/ggml-org/llama.cpp/pull/33178))
 > and the DSpark port. Avalon-side CUDA changes are compile-checked only (no CUDA toolchain in CI); they are untested
