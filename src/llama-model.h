@@ -654,6 +654,15 @@ struct llama_model {
     // for classifier models
     std::vector<std::string> classifier_labels;
 
+    // MTP draft head over a subset of the vocab (LLAMA_MTP_VOCAB_SUBSET=K, off by default, qwen35 only):
+    // K rows of the lm_head copied at load, with their token ids. The draft graph scores only these rows and
+    // scatters them into a full-vocab logits tensor (everything else -1e30), so samplers and the verify step see
+    // the same shapes as before. Design: docs/ports/hipfire-gfx1100/README.md (hipfire PR #998).
+    struct ggml_tensor * mtp_head_sub     = nullptr; // [n_embd, K], same type as the lm_head
+    struct ggml_tensor * mtp_head_sub_ids = nullptr; // I32 [K], row -> token id
+    std::shared_ptr<ggml_context>        mtp_sub_ctx;
+    std::shared_ptr<ggml_backend_buffer> mtp_sub_buf;
+
     struct ggml_tensor * tok_embd   = nullptr;
     struct ggml_tensor * type_embd  = nullptr;
     struct ggml_tensor * pos_embd   = nullptr;

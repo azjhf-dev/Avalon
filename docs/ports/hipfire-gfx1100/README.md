@@ -1,7 +1,20 @@
 # hipfire gfx1100 spec-verify kernels -> Avalon (design + stub)
 
-Status: DESIGN ONLY. Nothing here has been compiled or run on a 7900 XTX.
-The stub is off by default and changes no behaviour.
+Status: #998 (draft vocab subset) IMPLEMENTED, syntax-checked only (g++ -fsyntax-only on
+llama-model.cpp and models/qwen35.cpp), never built, never run on a 7900 XTX.
+#987 and #989 remain design only. Everything is off by default and changes no behaviour.
+
+## #998 implementation (qwen35 dense MTP only)
+- Enable: `LLAMA_MTP_VOCAB_SUBSET=65536` (K rows). Optional `LLAMA_MTP_VOCAB_SUBSET_FILE`: one token id per
+  line (frequency order from calibration text). Without a file: all control/byte/user-defined/EOG ids, then
+  the lowest ids (BPE merge order, a rough frequency proxy, NOT hipfire's calibrated list).
+- Load (`llama_model_build_mtp_vocab_subset`, llama-model.cpp): copies K raw lm_head rows (any quant type) into
+  `model.mtp_head_sub` on the head's buffer type, ids in `mtp_head_sub_ids`. Skipped if the head has a scale
+  tensor, sits in a repacked buffer, or sizes do not match.
+- Graph (`graph_mtp`, models/qwen35.cpp): mul_mat over the subset, ggml_set_rows into a -1e30 filled
+  full-vocab logits tensor. Samplers and the verify step see unchanged shapes; verify keeps the full head.
+- Not done: tokenizer-hash guard, qwen35moe MTP, calibrated id list. Risk: draft acceptance (tau) can drop;
+  the scatter adds two n_vocab x n_out copies. Test plan below still applies.
 
 Upstream pin: Kaden-Schutt/hipfire tag v0.4.8 (commit b5fd621d, 2026-11-25).
 Licence: hipfire is dual MIT / Apache-2.0. Files copied or ported must keep

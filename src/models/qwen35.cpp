@@ -648,7 +648,18 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llama_model & model, const llm_gr
     ggml_tensor * head_w = layer.nextn.shared_head_head ? layer.nextn.shared_head_head : model.output;
     ggml_tensor * head_s = layer.nextn.shared_head_head ? layer.nextn.shared_head_head_s : model.output_s;
     GGML_ASSERT(head_w && "QWEN35 MTP: missing LM head (nextn.shared_head_head or model.output)");
-    cur = build_lora_mm(head_w, cur, head_s);
+    if (model.mtp_head_sub && model.mtp_head_sub_ids && !head_s) {
+        // draft over a subset of the vocab: score K rows, scatter into full-vocab logits (others -1e30)
+        const int64_t n_out = cur->ne[1];
+        ggml_tensor * sub = ggml_mul_mat(ctx0, model.mtp_head_sub, cur);                    // [K, n_out]
+        cb(sub, "mtp_logits_subset", -1);
+        ggml_tensor * rows = ggml_cont(ctx0, ggml_transpose(ctx0, sub));                    // [n_out, K]
+        ggml_tensor * full = ggml_fill(ctx0, ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, n_out, model.vocab.n_tokens()), -1e30f);
+        full = ggml_set_rows(ctx0, full, rows, model.mtp_head_sub_ids);                     // [n_out, n_vocab]
+        cur  = ggml_cont(ctx0, ggml_transpose(ctx0, full));                                 // [n_vocab, n_out]
+    } else {
+        cur = build_lora_mm(head_w, cur, head_s);
+    }
     cb(cur, "result_output", -1);
 
     res->t_logits = cur;

@@ -1574,6 +1574,105 @@ void llama_model_base::load_vocab(llama_model_loader & ml) {
     vocab.load(ml, kv);
 }
 
+// LLAMA_MTP_VOCAB_SUBSET=K: copy K rows of the MTP draft head (qwen35 only) into a small tensor, so the draft step reads
+// K rows instead of n_vocab. Token ids come from LLAMA_MTP_VOCAB_SUBSET_FILE (one id per line, e.g. chosen by frequency
+// over calibration text) or, without a file, from a heuristic: every control / byte / user-defined token, then the lowest
+// ids (BPE merge order is a rough frequency order). Off by default; any failure leaves the full head in use.
+static void llama_model_build_mtp_vocab_subset(llama_model & model) {
+    const char * env = getenv("LLAMA_MTP_VOCAB_SUBSET");
+    if (!env || atoi(env) <= 0 || model.arch != LLM_ARCH_QWEN35) {
+        return;
+    }
+    const uint32_t n_layer = model.hparams.n_layer();
+    if (model.layers.size() <= n_layer || !model.layers[n_layer].nextn.eh_proj) {
+        return; // no MTP block loaded
+    }
+    const auto & nextn = model.layers[n_layer].nextn;
+    ggml_tensor * head = nextn.shared_head_head ? nextn.shared_head_head : model.output;
+    const bool has_scale = nextn.shared_head_head ? nextn.shared_head_head_s != nullptr : model.output_s != nullptr;
+    if (!head || head->buffer == nullptr || has_scale || head->ne[2] != 1 || head->ne[3] != 1) {
+        LLAMA_LOG_WARN("%s: no usable lm_head for the draft vocab subset, using the full head\n", __func__);
+        return;
+    }
+    const std::string bname = ggml_backend_buffer_name(head->buffer);
+    if (bname.find("REPACK") != std::string::npos || bname.find("AMX") != std::string::npos) {
+        LLAMA_LOG_WARN("%s: lm_head is in a repacked buffer (%s), draft vocab subset skipped\n", __func__, bname.c_str());
+        return;
+    }
+    const int64_t n_vocab = head->ne[1];
+    const int64_t K       = std::min<int64_t>(atoi(env), n_vocab);
+    if (K >= n_vocab || (int64_t) model.vocab.n_tokens() != n_vocab) {
+        LLAMA_LOG_WARN("%s: subset size %d vs vocab %d, nothing to do\n", __func__, (int) K, (int) n_vocab);
+        return;
+    }
+
+    std::vector<int32_t> ids;
+    std::vector<bool>    taken(n_vocab, false);
+    auto take = [&](int64_t id) {
+        if (id >= 0 && id < n_vocab && !taken[id] && (int64_t) ids.size() < K) {
+            taken[id] = true;
+            ids.push_back((int32_t) id);
+        }
+    };
+    if (const char * path = getenv("LLAMA_MTP_VOCAB_SUBSET_FILE")) {
+        FILE * f = fopen(path, "r");
+        if (!f) {
+            LLAMA_LOG_WARN("%s: cannot open %s, using the full head\n", __func__, path);
+            return;
+        }
+        long long v;
+        while (fscanf(f, "%lld", &v) == 1) {
+            take(v);
+        }
+        fclose(f);
+    }
+    // the ids that must always be drafted: special, control and byte tokens (and the end-of-generation ones)
+    for (int64_t id = 0; id < n_vocab; ++id) {
+        const llama_token t = (llama_token) id;
+        if (model.vocab.is_control(t) || model.vocab.is_byte(t) || model.vocab.is_user_defined(t) || model.vocab.is_eog(t)) {
+            take(id);
+        }
+    }
+    for (int64_t id = 0; id < n_vocab && (int64_t) ids.size() < K; ++id) {
+        take(id);
+    }
+    std::sort(ids.begin(), ids.end());
+    const int64_t k = (int64_t) ids.size();
+
+    ggml_init_params ip = { /*.mem_size =*/ 2 * ggml_tensor_overhead() + 1024, /*.mem_buffer =*/ nullptr, /*.no_alloc =*/ true };
+    ggml_context * ctx = ggml_init(ip);
+    if (!ctx) {
+        return;
+    }
+    std::shared_ptr<ggml_context> ctx_sp(ctx, ggml_free);
+    ggml_tensor * sub = ggml_new_tensor_2d(ctx, head->type, head->ne[0], k);
+    ggml_tensor * idt = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, k);
+    ggml_set_name(sub, "mtp_head_subset");
+    ggml_set_name(idt, "mtp_head_subset_ids");
+    ggml_backend_buffer_t buf = ggml_backend_alloc_ctx_tensors_from_buft(ctx, ggml_backend_buffer_get_type(head->buffer));
+    if (!buf) {
+        LLAMA_LOG_WARN("%s: cannot allocate the draft head subset, using the full head\n", __func__);
+        return;
+    }
+    std::shared_ptr<ggml_backend_buffer> buf_sp(buf, ggml_backend_buffer_free);
+    ggml_backend_buffer_set_usage(buf, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+
+    const size_t row = ggml_row_size(head->type, head->ne[0]);
+    std::vector<uint8_t> tmp(row);
+    for (int64_t r = 0; r < k; ++r) {
+        ggml_backend_tensor_get(head, tmp.data(), (size_t) ids[r] * row, row);
+        ggml_backend_tensor_set(sub, tmp.data(), (size_t) r * row, row);
+    }
+    ggml_backend_tensor_set(idt, ids.data(), 0, k * sizeof(int32_t));
+
+    model.mtp_head_sub     = sub;
+    model.mtp_head_sub_ids = idt;
+    model.mtp_sub_ctx      = std::move(ctx_sp);
+    model.mtp_sub_buf      = std::move(buf_sp);
+    LLAMA_LOG_INFO("%s: MTP draft head over %d of %d tokens (%.1f MiB), verify keeps the full head\n",
+                   __func__, (int) k, (int) n_vocab, k * row / 1024.0 / 1024.0);
+}
+
 bool llama_model_base::load_tensors(llama_model_loader & ml) {
     const auto & split_mode   = params.split_mode;
     const bool use_mlock      = params.load_mode == LLAMA_LOAD_MODE_MLOCK || params.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
@@ -2127,6 +2226,8 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
             pimpl->mappings.emplace_back(std::move(mapping));
         }
     }
+
+    llama_model_build_mtp_vocab_subset(*this);
 
     return true;
 }
