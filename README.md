@@ -13,7 +13,10 @@
 > [#33507](https://github.com/ggml-org/llama.cpp/pull/33507) - DONE (inkling2.cu/.cuh ported verbatim; the five fusion
 > passes - short_conv, loop_ctrl, depth_mix, l2_clip, situ - plus the l2_clip kernel live in ggml-cuda.cu / norm.cu,
 > wired into Avalon's own try_fuse; host-side API check against the fork's headers passes, CUDA kernels compile-tested
-> upstream only, not run on hardware here);
+> upstream only, not run on hardware here). Follow-ups also in: loop-controller in-place reads
+> [#33925](https://github.com/ggml-org/llama.cpp/pull/33925) and the fused relative-position bias
+> [#33726](https://github.com/ggml-org/llama.cpp/pull/33726) (new rel_bias pass + kernel, PAD dispatch, and the
+> inkling2.cpp graph order so PAD/MUL_MAT/SUB stay consecutive);
 > (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - DONE (Inkling-2-Mini DFlash2 draft support:
 > conversion qwen.py target-aware init + softcap mode + loop-visit layer ids + embed_norm borrow; new
 > selector_softcap_after_correction key end to end (gguf-py, llama-arch, hparams); dflash tok_norm on the non-DSpark
