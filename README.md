@@ -16,7 +16,11 @@
 > upstream only, not run on hardware here). Follow-ups also in: loop-controller in-place reads
 > [#33925](https://github.com/ggml-org/llama.cpp/pull/33925) and the fused relative-position bias
 > [#33726](https://github.com/ggml-org/llama.cpp/pull/33726) (new rel_bias pass + kernel, PAD dispatch, and the
-> inkling2.cpp graph order so PAD/MUL_MAT/SUB stay consecutive);
+> inkling2.cpp graph order so PAD/MUL_MAT/SUB stay consecutive), and the fusion memory-range may_alias
+> mechanism [#34089](https://github.com/ggml-org/llama.cpp/pull/34089) + [#34098](https://github.com/ggml-org/llama.cpp/pull/34098)
+> (check_fusion_memory_ranges takes a may_alias tensor instead of is_topk_moe; mul_mat_glu, rms_norm_mul_rope,
+> loop_ctrl and topk-moe call sites pass their in-place candidates; fork's one-arg should_fuse_mul_mat_vec_f kept,
+> gate check noted; test-fusion hunk not ported - fork harness diverges and fusion tests need a CUDA GPU anyway);
 > (4) DFlash2 [#33073](https://github.com/ggml-org/llama.cpp/pull/33073) - DONE (Inkling-2-Mini DFlash2 draft support:
 > conversion qwen.py target-aware init + softcap mode + loop-visit layer ids + embed_norm borrow; new
 > selector_softcap_after_correction key end to end (gguf-py, llama-arch, hparams); dflash tok_norm on the non-DSpark
